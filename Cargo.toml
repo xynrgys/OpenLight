@@ -1,0 +1,24 @@
+[package]
+name = "openlight"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+slint = { version = "1.9", features = ["backend-linuxkms", "renderer-software"] }
+tokio = { version = "1.0", features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+google-calendar3 = "5.0"
+yup-oauth2 = "9.0"
+image = "0.24"
+reqwest = { version = "0.11", features = ["json"] }
+icalendar = "0.15"
+futures = "0.3"
+hyper = "0.14"
+hyper-rustls = "0.25"
+bytes = "1.0"
+rand = "0.8"
+
+[build-dependencies]
+slint-build = "1.9"

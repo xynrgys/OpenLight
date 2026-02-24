@@ -1,0 +1,285 @@
+import { Button, VerticalBox, HorizontalBox, CheckBox, ScrollView } from "std-widgets.slint";
+
+export struct FamilyMember {
+    name: string,
+    color: color,
+    star_count: int,
+}
+
+export struct Chore {
+    id: int,
+    title: string,
+    assignee_name: string,
+    completed: bool,
+    assignee_color: color,
+}
+
+export struct CalendarEventUI {
+    title: string,
+    start_time: string,
+    user_color: color,
+}
+
+export global FamilyStore {
+    in-out property <[FamilyMember]> members: [];
+    callback add_star(string);
+}
+
+export global ChoreStore {
+    in-out property <[Chore]> chores: [];
+    callback toggle_chore(int, bool);
+}
+
+export global CalendarStore {
+    in-out property <[CalendarEventUI]> events: [];
+}
+
+export component ChoreItem inherits Rectangle {
+    in-out property <string> title;
+    in-out property <string> assignee_name;
+    in-out property <bool> completed;
+    in property <color> user_color;
+
+    callback toggled(bool);
+
+    height: 60px;
+    background: completed ? #e0e0e0 : #ffffff;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #cccccc;
+
+    HorizontalBox {
+        spacing: 10px;
+        padding: 10px;
+
+        CheckBox {
+            checked: completed;
+            toggled => {
+                completed = !completed;
+                root.toggled(completed);
+            }
+        }
+
+        VerticalBox {
+            alignment: center;
+            Text {
+                text: title;
+                font-size: 18px;
+                color: completed ? #888888 : #000000;
+            }
+            Text {
+                text: assignee_name;
+                font-size: 14px;
+                color: user_color;
+            }
+        }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    width: 200px;
+    background: #f0f0f0;
+
+    callback navigate(string);
+    callback interaction();
+
+    VerticalBox {
+        padding: 10px;
+        spacing: 10px;
+        alignment: start;
+
+        Text {
+            text: "OpenLight";
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        Button {
+            text: "Calendar";
+            clicked => { root.interaction(); root.navigate("calendar") }
+        }
+
+        Button {
+            text: "Chores";
+            clicked => { root.interaction(); root.navigate("chores") }
+        }
+
+        Rectangle { vertical-stretch: 1; }
+
+        // Star counts
+        for member in FamilyStore.members : HorizontalBox {
+            Rectangle {
+                width: 10px; height: 10px;
+                background: member.color;
+                border-radius: 5px;
+            }
+            Text {
+                text: member.name + ": " + member.star_count + " ⭐";
+                font-size: 14px;
+            }
+        }
+    }
+}
+
+export component CalendarView inherits Rectangle {
+    ScrollView {
+        VerticalBox {
+            padding: 20px;
+            spacing: 10px;
+            alignment: start;
+
+            Text { text: "Calendar"; font-size: 32px; font-weight: 700; }
+
+            for event in CalendarStore.events : Rectangle {
+                height: 50px;
+                background: #ffffff;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: #eee;
+
+                HorizontalBox {
+                    Rectangle {
+                        width: 5px;
+                        background: event.user_color;
+                    }
+                    VerticalBox {
+                        alignment: center;
+                        Text { text: event.title; font-size: 16px; font-weight: 600; }
+                        Text { text: event.start_time; font-size: 12px; color: #666; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ChoreListView inherits Rectangle {
+    callback interaction();
+    ScrollView {
+        VerticalBox {
+            padding: 20px;
+            spacing: 10px;
+            alignment: start;
+
+            Text { text: "Chores"; font-size: 32px; font-weight: 700; }
+
+            for chore[i] in ChoreStore.chores : ChoreItem {
+                title: chore.title;
+                assignee_name: chore.assignee_name;
+                completed: chore.completed;
+                user_color: chore.assignee_color;
+                toggled(done) => {
+                    root.interaction();
+                    ChoreStore.toggle_chore(chore.id, done);
+                }
+            }
+        }
+    }
+}
+
+export component Screensaver inherits Rectangle {
+    in property <image> current_image;
+    background: black;
+
+    Image {
+        source: current_image;
+        width: 100%;
+        height: 100%;
+        image-fit: contain;
+    }
+
+    TouchArea {
+        clicked => { root.interaction(); root.exit(); }
+    }
+
+    callback exit();
+    callback interaction();
+}
+
+export component Onboarding inherits Rectangle {
+    in property <string> auth_url;
+    in property <string> auth_code;
+
+    VerticalBox {
+        alignment: center;
+        spacing: 20px;
+        Text { text: "Welcome to OpenLight"; font-size: 32px; horizontal-alignment: center; }
+        Text { text: "Please visit:"; horizontal-alignment: center; }
+        Text { text: auth_url; color: blue; font-size: 20px; horizontal-alignment: center; }
+        Text { text: "And enter the code:"; horizontal-alignment: center; }
+        Text { text: auth_code; font-size: 48px; font-weight: 900; horizontal-alignment: center; }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "OpenLight Kiosk";
+
+    in-out property <string> current_view: "calendar";
+    in-out property <bool> sidebar_visible: true;
+    in-out property <bool> is_screensaver: false;
+    in-out property <bool> is_onboarding: false;
+
+    // Screensaver image
+    in-out property <image> screensaver_image;
+
+    // Onboarding data
+    in-out property <string> auth_url: "";
+    in-out property <string> auth_code: "";
+
+    // Callbacks for Rust
+    callback toggle_sidebar();
+    callback interaction();
+
+    toggle_sidebar => {
+        root.interaction();
+        sidebar_visible = !sidebar_visible;
+    }
+
+    if (!is_screensaver && !is_onboarding) : HorizontalBox {
+        padding: 0;
+        spacing: 0;
+
+        if (sidebar_visible) : Sidebar {
+            navigate(view) => { current_view = view; }
+            interaction => { root.interaction(); }
+        }
+
+        Rectangle {
+            clip: true;
+            if (current_view == "calendar") : CalendarView {}
+            if (current_view == "chores") : ChoreListView {
+                interaction => { root.interaction(); }
+            }
+
+            // Toggle Button for sidebar
+            TouchArea {
+                width: 40px;
+                height: 40px;
+                x: 0;
+                y: 0;
+                clicked => { root.toggle_sidebar(); }
+                Rectangle {
+                    background: #88888855;
+                    Text { text: sidebar_visible ? "◀" : "▶"; }
+                }
+            }
+
+            // Catch-all touch area for calendar or empty spaces to reset timer
+            TouchArea {
+                z: -1; // Behind everything else
+                clicked => { root.interaction(); }
+            }
+        }
+    }
+
+    if (is_screensaver) : Screensaver {
+        current_image: screensaver_image;
+        exit => { is_screensaver = false; }
+        interaction => { root.interaction(); }
+    }
+
+    if (is_onboarding) : Onboarding {
+        auth_url: root.auth_url;
+        auth_code: root.auth_code;
+    }
+}
